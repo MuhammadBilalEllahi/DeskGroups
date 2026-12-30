@@ -7,7 +7,7 @@ It is a free, native Mac app written in Swift.
 
 [![DeskGroups in use: dragging an app, moving a group](docs/images/demo.gif)](docs/deskgroups.mp4)
 
-[Watch the 35-second video](docs/deskgroups.mp4) · [Download the app](../../releases/latest)
+[Try it in your browser](https://deskgroups.vercel.app) · [Watch the 35-second video](docs/deskgroups.mp4) · [Download the app](../../releases/latest)
 
 ## Features
 
@@ -49,7 +49,7 @@ It is a free, native Mac app written in Swift.
 ## Website
 
 The website is in [`docs`](docs): a small Mac in the browser that plays every feature and lets you try them.
-Download the repo and open `docs/index.html`. It needs no server and no build step.
+It is online at [deskgroups.vercel.app](https://deskgroups.vercel.app). To run it yourself, download the repo and open `docs/index.html`. It needs no server and no build step.
 
 ## Install
 
