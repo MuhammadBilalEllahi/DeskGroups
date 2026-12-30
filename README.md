@@ -7,7 +7,7 @@ It is a free, native Mac app written in Swift.
 
 [![DeskGroups in use: dragging an app, moving a group](docs/images/demo.gif)](docs/deskgroups.mp4)
 
-[Watch the 35-second video](docs/deskgroups.mp4) · [Download the app](../../releases/latest)
+[Try it in your browser](https://muhammadbilalellahi.github.io/DeskGroups/) · [Watch the 35-second video](docs/deskgroups.mp4) · [Download the app](../../releases/latest)
 
 ## Features
 
