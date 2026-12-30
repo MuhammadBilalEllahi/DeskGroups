@@ -167,7 +167,7 @@ extension View {
     }
 }
 
-/// Blue sky, drifting clouds and mountains; dusk with stars in dark mode. The sky and the mountains
+/// Blue sky and drifting clouds; dusk with stars in dark mode. The sky and the clouds along the bottom
 /// are still pictures, drawn again only when the size or the appearance changes.
 struct SkyScene: View {
     @Environment(\.colorScheme) private var scheme
@@ -178,7 +178,7 @@ struct SkyScene: View {
             Canvas { context, size in Scenery(size: size, night: night).sky(context) }
             CloudDrift(look: night ? .night : .day, height: 330, cloud: 210, speed: 4, seed: 11).opacity(0.7)
             CloudDrift(look: night ? .night : .day, height: 430, cloud: 330, speed: 9, seed: 29)
-            Canvas { context, size in Scenery(size: size, night: night).land(context) }
+            Canvas { context, size in Scenery(size: size, night: night).bank(context) }
         }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
@@ -323,29 +323,23 @@ private struct Scenery {
 
     private var w: CGFloat { size.width }
     private var h: CGFloat { size.height }
-    private var range: CGFloat { min(h * 0.42, w * 0.40) }   // height of the tallest mountains
+    private var range: CGFloat { min(h * 0.42, w * 0.40) }   // height of the bank of clouds
 
     private func shade(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r, green: g, blue: b) }
 
-    /// The mountains, with mist and low clouds in the valleys.
-    func land(_ context: GraphicsContext) {
+    /// A bank of clouds along the bottom, thicker towards the edge, as seen from above the weather.
+    func bank(_ context: GraphicsContext) {
         guard w > 1, h > 1 else { return }
-        mountains(context, peaks: [(-0.06, 0.66), (0.13, 0.88), (0.29, 0.66), (0.47, 1.0), (0.66, 0.70), (0.83, 0.93), (1.06, 0.7)],
-                  valley: 0.50, seed: 3, snow: true,
-                  top: night ? shade(0.27, 0.33, 0.52) : shade(0.44, 0.60, 0.80),
-                  bottom: night ? shade(0.20, 0.25, 0.42) : shade(0.66, 0.79, 0.92))
-        mist(context, height: 0.55)
-        cloud(context, x: 0.22, y: 1 - range * 0.44 / h, width: 300, seed: 61, strength: 0.7)
-        cloud(context, x: 0.74, y: 1 - range * 0.40 / h, width: 340, seed: 71, strength: 0.7)
-        mountains(context, peaks: [(-0.03, 0.46), (0.20, 0.30), (0.36, 0.44), (0.58, 0.27), (0.76, 0.42), (1.03, 0.5)],
-                  valley: 0.19, seed: 9, snow: false,
-                  top: night ? shade(0.13, 0.18, 0.33) : shade(0.28, 0.47, 0.68),
-                  bottom: night ? shade(0.11, 0.15, 0.28) : shade(0.42, 0.61, 0.78))
-        mist(context, height: 0.26)
-        mountains(context, peaks: [(0.0, 0.16), (0.24, 0.24), (0.50, 0.13), (0.70, 0.17), (0.92, 0.25), (1.05, 0.2)],
-                  valley: 0.09, seed: 17, snow: false,
-                  top: night ? shade(0.06, 0.09, 0.19) : shade(0.15, 0.34, 0.50),
-                  bottom: night ? shade(0.04, 0.06, 0.14) : shade(0.12, 0.28, 0.42))
+        mist(context, height: 0.75)
+        let rows: [(y: CGFloat, width: CGFloat, strength: Double)] = [(0.44, 300, 0.45), (0.22, 380, 0.65), (0.02, 470, 0.9)]
+        var dice = Dice(state: 23)
+        for (n, row) in rows.enumerated() {
+            let count = max(3, Int(w / (row.width * 0.62)))
+            for i in 0...count {
+                cloud(context, x: (CGFloat(i) + dice.roll(-0.3, 0.3)) / CGFloat(count), y: 1 - range * (row.y + dice.roll(-0.05, 0.05)) / h,
+                      width: row.width * dice.roll(0.8, 1.2), seed: UInt64(n * 40 + i) &* 131 &+ 61, strength: row.strength)
+            }
+        }
     }
 
     func sky(_ context: GraphicsContext) {
@@ -411,70 +405,6 @@ private struct Scenery {
                      with: .linearGradient(Gradient(colors: [color.opacity(0), color.opacity(night ? 0.3 : 0.65)]),
                                            startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: h)))
     }
-
-    /// One range. Peaks are (x, height) from 0 to 1, with a rough ridge between them.
-    private func mountains(_ context: GraphicsContext, peaks: [(CGFloat, CGFloat)], valley: CGFloat, seed: UInt64,
-                           snow: Bool, top: Color, bottom: Color) {
-        var dice = Dice(state: seed)
-        func place(_ x: CGFloat, _ height: CGFloat) -> CGPoint { CGPoint(x: x * w, y: h - height * range) }
-
-        var corners: [CGPoint] = []
-        for (i, peak) in peaks.enumerated() {
-            corners.append(place(peak.0, peak.1))
-            if i + 1 < peaks.count {
-                let next = peaks[i + 1]
-                corners.append(place(peak.0 + (next.0 - peak.0) * dice.roll(0.42, 0.58), min(peak.1, next.1) * 0.35 + valley * 0.65))
-            }
-        }
-        var ridge = corners
-        for _ in 0..<4 { ridge = roughen(ridge, &dice) }
-
-        var body = Path()
-        body.addLines([CGPoint(x: ridge[0].x, y: h + 1)] + ridge + [CGPoint(x: ridge[ridge.count - 1].x, y: h + 1)])
-        body.closeSubpath()
-        let highest = peaks.map { $0.1 }.max() ?? 1
-        context.fill(body, with: .linearGradient(Gradient(colors: [top, bottom]),
-                                                 startPoint: CGPoint(x: 0, y: h - highest * range), endPoint: CGPoint(x: 0, y: h)))
-        guard snow else { return }
-
-        var inside = context
-        inside.clip(to: body)
-        // Snow down to a jagged line
-        var cap = Path()
-        cap.move(to: CGPoint(x: -50, y: 0))
-        let teeth = max(40, Int(w / 9))
-        for i in 0...teeth {
-            let drop = i % 2 == 0 ? dice.roll(0.62, 0.72) : dice.roll(0.70, 0.80)
-            cap.addLine(to: CGPoint(x: CGFloat(i) / CGFloat(teeth) * (w + 100) - 50, y: h - drop * range))
-        }
-        cap.addLine(to: CGPoint(x: w + 50, y: 0))
-        cap.closeSubpath()
-        inside.fill(cap, with: .color(night ? shade(0.66, 0.71, 0.88) : .white))
-        // The side away from the light
-        for i in stride(from: 0, to: corners.count, by: 2) {
-            let peak = corners[i]
-            let right = i + 1 < corners.count ? corners[i + 1].x : peak.x + 80
-            var side = Path()
-            side.addLines([CGPoint(x: peak.x, y: peak.y - 20), CGPoint(x: right, y: peak.y - 20), CGPoint(x: right, y: h),
-                           CGPoint(x: peak.x + (right - peak.x) * 0.55, y: h),
-                           CGPoint(x: peak.x + (right - peak.x) * 0.10, y: peak.y + (h - peak.y) * 0.42),
-                           CGPoint(x: peak.x + (right - peak.x) * 0.22, y: peak.y + (h - peak.y) * 0.24)])
-            side.closeSubpath()
-            let dark = shade(0.10, 0.22, 0.45)      // fades out before the valley, so no edge shows there
-            inside.fill(side, with: .linearGradient(Gradient(colors: [dark.opacity(night ? 0.42 : 0.28), dark.opacity(0)]),
-                                                    startPoint: peak, endPoint: CGPoint(x: peak.x, y: corners[min(i + 1, corners.count - 1)].y)))
-        }
-    }
-
-    private func roughen(_ line: [CGPoint], _ dice: inout Dice) -> [CGPoint] {
-        var result: [CGPoint] = []
-        for (a, b) in zip(line, line.dropFirst()) {
-            let length = hypot(b.x - a.x, b.y - a.y)
-            result.append(a)
-            result.append(CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + dice.roll(-0.09, 0.09) * length))
-        }
-        return result + [line[line.count - 1]]
-    }
 }
 
 struct BoardView: View {
@@ -505,7 +435,7 @@ struct BoardView: View {
                     SettingsCard(board: board)
                 }
                 .padding(20)
-                .padding(.bottom, 90)   // at the end of the list the mountains are in full view
+                .padding(.bottom, 90)   // at the end of the list the clouds are in full view
                 .frame(maxWidth: 1000)
                 .frame(maxWidth: .infinity)
             }

@@ -175,6 +175,7 @@ final class MissionControlOverlay: NSObject {
                 if small {
                     rect = CGRect(x: edges[a] + 3, y: first.maxY - 27, width: edges[b + 1] - edges[a] - 6, height: 31)
                 }
+                if let size = window?.frame.size { rect = Row.visible(rect, on: CGRect(origin: .zero, size: size)) }
                 boxes.append(OverlayBox(id: a, colour: l.groups[group].colour, group: l.groups[group].id, name: l.groups[group].name, rect: rect,
                                         isCurrent: l.currentGroup == group, labelBelow: small, isStray: run != home))
             }

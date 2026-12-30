@@ -22,7 +22,7 @@ It is a free, native Mac app written in Swift.
 | **Full-screen protection** | Full-screen apps refuse drops, unless you allow it |
 | **Keyboard shortcuts** | Jump to a group, and land on the desktop you last used there |
 | **Icon size** | Make the app icons smaller or bigger |
-| **Light and dark** | A sky with moving clouds and mountains that follows your Mac's appearance |
+| **Light and dark** | A sky with moving clouds that follows your Mac's appearance |
 
 ## Pictures
 

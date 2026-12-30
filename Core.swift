@@ -188,13 +188,14 @@ enum Row {
     /// Some versions report the middle of each desktop as its corner. Then the desktops seem to hang out
     /// below the list they are in, which settles it. Otherwise try both readings and keep the one that is
     /// centred on the screen. The row itself need not be centred: long names make it lopsided, and with
-    /// about eight desktops it starts off the left edge. Nil means neither fits, and it is better to draw
+    /// about eight desktops it runs off the edges, and some desktops can be out of sight. Nil means neither fits, and it is better to draw
     /// nothing than to outline the wrong place.
     static func fit(_ frames: [CGRect], screen: CGRect, list: CGRect? = nil) -> [CGRect]? {
         guard let first = frames.first, first.width > 1, first.height > 1 else { return nil }
         let shifted = frames.map { $0.offsetBy(dx: -$0.width / 2, dy: -$0.height / 2) }
-        if let list = list, list.height > 1, frames.allSatisfy({ $0.maxY > list.maxY + 8 }),
-           shifted.allSatisfy({ $0.maxY <= list.maxY + 8 && $0.maxY > list.minY && $0.maxX > screen.minX && $0.minX < screen.maxX }) {
+        if let list = list, list.height > 1, list.midX > screen.minX, list.midX < screen.maxX,
+           frames.allSatisfy({ $0.maxY > list.maxY + 8 }), shifted.allSatisfy({ $0.maxY <= list.maxY + 8 && $0.maxY > list.minY }),
+           shifted.contains(where: { $0.midX > screen.minX && $0.midX < screen.maxX }) {
             return shifted
         }
         let best = [frames, shifted].min { offCentre($0, screen) < offCentre($1, screen) }!
@@ -214,6 +215,12 @@ enum Row {
         for i in anchor..<n { edges[i + 1] = 2 * middles[i] - edges[i] }
         for i in stride(from: anchor - 1, through: 0, by: -1) { edges[i] = 2 * middles[i] - edges[i + 1] }
         return zip(edges, edges.dropFirst()).allSatisfy { $1 - $0 > 24 } ? edges : halfway
+    }
+
+    /// The part of an outline that is on the screen, so its name stays in view when the row runs off an edge.
+    static func visible(_ rect: CGRect, on screen: CGRect) -> CGRect {
+        let part = rect.intersection(screen.insetBy(dx: 4, dy: 0))
+        return part.width < 40 ? rect : CGRect(x: part.minX, y: rect.minY, width: part.width, height: rect.height)
     }
 
     private static func offCentre(_ frames: [CGRect], _ screen: CGRect) -> CGFloat {
@@ -393,6 +400,16 @@ func runSelfTests() -> Bool {
     let pictures = Row.fit([63, 234, 405, 577, 748, 919, 1090, 1262].map { CGRect(x: $0, y: 91, width: 169, height: 129) }, screen: wide,
                            list: CGRect(x: 0, y: 0, width: 1496, height: 159))
     check(pictures?.first?.midX == 63 && pictures?.last?.midX == 1262, "a row that starts off the screen is found")
+    // Measured when the pointer enters the row in the middle: the row slides, and the first desktop is off the screen
+    let slid = [-108, 63, 234, 405, 576, 748, 919, 1090].map { CGRect(x: $0, y: 91, width: 169, height: 129) }
+    let strip = CGRect(x: 0, y: 0, width: 1496, height: 159)
+    check(zip(Row.fit(slid, screen: wide, list: strip) ?? [], [-193, -22, 149, 320, 491, 663, 834, 1005]).filter { abs($0.minX - $1) < 2 }.count == 8,
+          "a row with a desktop off the left edge is found")
+    let right = slid.map { $0.offsetBy(dx: 1496 - 982 + 108, dy: 0) }
+    check(Row.fit(right, screen: wide, list: strip)?.count == 8, "a row with a desktop off the right edge is found")
+    check(Row.fit(slid.map { $0.offsetBy(dx: 1496, dy: 0) }, screen: wide, list: strip.offsetBy(dx: 1496, dy: 0)) == nil, "a row on another screen is not used")
+    check(Row.visible(CGRect(x: -189, y: 29, width: 504, height: 125), on: wide) == CGRect(x: 4, y: 29, width: 311, height: 125), "an outline is cut at the edge of the screen")
+    check(Row.visible(CGRect(x: -189, y: 29, width: 160, height: 125), on: wide).minX == -189, "an outline that is off the screen stays there")
     let edges = Row.edges(named, desktops: [false, false, false, true, false, true, true, false])
     check(zip(edges, [267, 349, 467, 525, 615, 843, 935, 1023, 1231]).allSatisfy { abs($0 - $1) < 6 }, "each name's edges are found, however long it is")
     check(Row.edges([100, 200, 300], desktops: [false, false, false]) == [55, 150, 250, 345], "without a plain desktop, names meet halfway")
